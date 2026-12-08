@@ -270,6 +270,27 @@ The hybrid approach combines two sentiment models:
    ```
 3. **Perfect for**: Automation, scripting, server environments, or when you don't want GUI popups
 
+#### Web Interface
+A React front end for the same analysis and backtests, served by a small FastAPI layer in `api/`. It shows the signal next to the score thresholds that produced it, a price and sentiment chart, the scored headlines, and backtest equity curves with a trade log.
+
+Requires Node.js 20.19+ or 22.12+ in addition to the Python setup above.
+
+1. **Start the API** (from the project root, with your virtualenv active):
+   ```bash
+   uvicorn api.server:app --port 8000
+   ```
+2. **Start the front end** (in a second terminal):
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+3. Open http://localhost:5173
+
+To serve everything from one process instead, run `npm run build` in `frontend/` once. The API then serves the built app at http://localhost:8000.
+
+Analyses and backtests run as background jobs, one at a time, so a long backtest doesn't block the page. The first analysis after starting the server is slower while the sentiment model loads.
+
 ### Historical Backtesting
 
 ## Optimal Backtesting Timeframes
