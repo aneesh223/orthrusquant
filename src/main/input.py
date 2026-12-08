@@ -45,6 +45,25 @@ def get_last_trading_day(date=None):
     else:  # Sunday (weekday == 6)
         return date - timedelta(days=2)  # Go back to Friday
 
+def trim_to_lookback(sentiment_df, lookback_days):
+    """Keep sentiment rows inside the lookback window, ending on the last trading day."""
+    today = get_last_trading_day()  # Use last trading day instead of raw datetime.now()
+    if today.date() != datetime.now().date():
+        logging.info(f"Note: Using last trading day ({today.strftime('%A, %B %d')}) - Markets closed on weekends")
+
+    if sentiment_df.empty:
+        return sentiment_df
+
+    if lookback_days <= 1:
+        cutoff_date = today.date()
+        return sentiment_df[sentiment_df.index.date == cutoff_date]
+
+    cutoff_date = (today - timedelta(days=lookback_days)).date()
+    if hasattr(sentiment_df.index[0], 'date'):
+        sentiment_df.index = sentiment_df.index.date
+    return sentiment_df[sentiment_df.index >= cutoff_date]
+
+
 def analyze_stock(ticker, lookback_days, strategy_mode):
     """Stock analysis with memory efficiency"""
     logging.info(f"\nAnalyzing {ticker}...")
@@ -65,19 +84,7 @@ def analyze_stock(ticker, lookback_days, strategy_mode):
     sentiment_df = analyzer.get_sentiment(raw_data, ticker, lookback_days)
     best_news, worst_news = analyzer.get_top_headlines_wrapper(raw_data, ticker, lookback_days)
     
-    # Date filtering with trading day awareness
-    today = get_last_trading_day()  # Use last trading day instead of raw datetime.now()
-    if today.date() != datetime.now().date():
-        logging.info(f"Note: Using last trading day ({today.strftime('%A, %B %d')}) - Markets closed on weekends")
-        
-    if lookback_days <= 1:
-        cutoff_date = today.date()
-        sentiment_df = sentiment_df[sentiment_df.index.date == cutoff_date]
-    else:
-        cutoff_date = (today - timedelta(days=lookback_days)).date()
-        if hasattr(sentiment_df.index[0], 'date'):
-            sentiment_df.index = sentiment_df.index.date
-        sentiment_df = sentiment_df[sentiment_df.index >= cutoff_date]
+    sentiment_df = trim_to_lookback(sentiment_df, lookback_days)
 
     if sentiment_df.empty:
         logging.warning(f"No relevant news found for {ticker}.")
